@@ -27,6 +27,7 @@
     "motion-dom": "12.23.23",
     "motion-utils": "12.23.6",
     "next": "15.5.20",
+    "qr-scanner": "^1.4.2",
     "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",

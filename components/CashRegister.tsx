@@ -35,7 +35,7 @@ async function parse(response: Response) {
 }
 
 export function CashRegister() {
-  const html5Ref = useRef<{ stop: () => Promise<void>; clear: () => void; isScanning?: boolean } | null>(null);
+  const scannerRef = useRef<{ stop: () => void; destroy: () => void } | null>(null);
   const detectionEnCours = useRef(false);
   const [scanning, setScanning] = useState(false);
   const [token, setToken] = useState('');
@@ -62,11 +62,13 @@ export function CashRegister() {
 
   async function stopCamera() {
     try {
-      if (html5Ref.current?.isScanning) await html5Ref.current.stop();
-      html5Ref.current?.clear();
+      scannerRef.current?.stop();
+      scannerRef.current?.destroy();
     } catch {
     }
-    html5Ref.current = null;
+    scannerRef.current = null;
+    const zone = document.getElementById('zone-scan-caisse');
+    if (zone) zone.innerHTML = '';
     setScanning(false);
   }
 
@@ -82,27 +84,23 @@ export function CashRegister() {
     }
 
     try {
-      const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
-      const instance = new Html5Qrcode('zone-scan-caisse', {
-        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-        verbose: false
-      });
-      html5Ref.current = instance;
-      await instance.start(
-        // Contraintes simples et souples : les contraintes strictes (résolution élevée,
-        // aspect ratio) font échouer le démarrage caméra sur plusieurs téléphones, notamment iPhone.
-        { facingMode: 'environment' },
-        {
-          fps: 10,
-          // Zone de scan adaptative (70 % du cadre) : le QR peut être grand ou petit.
-          qrbox: (largeur: number, hauteur: number) => {
-            const cote = Math.floor(Math.min(largeur, hauteur) * 0.7);
-            return { width: cote, height: cote };
-          }
-        },
-        (texte) => {
-          // Traitement immédiat en parallèle de la fermeture caméra :
-          // la commande s'affiche sans attendre.
+      // qr-scanner : moteur de décodage wasm, nettement plus fiable que html5-qrcode
+      // sur iPhone (où tous les navigateurs utilisent le moteur Safari).
+      const { default: QrScanner } = await import('qr-scanner');
+      const zone = document.getElementById('zone-scan-caisse');
+      if (!zone) return;
+      zone.innerHTML = '';
+      const video = document.createElement('video');
+      video.setAttribute('playsinline', 'true');
+      video.muted = true;
+      zone.appendChild(video);
+
+      const instance = new QrScanner(
+        video,
+        (resultat) => {
+          const texte = typeof resultat === 'string' ? resultat : resultat.data;
+          if (!texte) return;
+          // Traitement immédiat en parallèle de la fermeture caméra.
           if (detectionEnCours.current) return;
           detectionEnCours.current = true;
           void stopCamera().finally(() => {
@@ -110,8 +108,16 @@ export function CashRegister() {
           });
           void scanner(texte);
         },
-        () => undefined
+        {
+          preferredCamera: 'environment',
+          highlightScanRegion: true,
+          highlightCodeOutline: true,
+          maxScansPerSecond: 10,
+          returnDetailedScanResult: true
+        }
       );
+      scannerRef.current = instance;
+      await instance.start();
       setScanning(true);
     } catch (error) {
       await stopCamera();

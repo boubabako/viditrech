@@ -568,6 +568,37 @@ html[data-evenement] .border-\[\#FFD23F\] {
     box-shadow: none;
     margin: 0;
   }
+
+  /* La planche d'étiquettes vit dans un conteneur scrollable à l'écran :
+     à l'impression, ce scroll empêche la pagination correcte (pages vides,
+     étiquettes coupées). On neutralise tout. */
+  .no-print-mobile-scroll {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  /* L'espacement vertical entre planches créait des pages blanches :
+     le saut de page suffit à les séparer. */
+  .no-print-mobile-scroll > * + * {
+    margin-top: 0 !important;
+  }
+
+  /* Tous les ancêtres doivent laisser le contenu s'étendre librement. */
+  .no-print-mobile-scroll,
+  .no-print-mobile-scroll * {
+    max-height: none !important;
+  }
+
+  /* Pas de page blanche après la dernière planche. */
+  .a4-page:last-child {
+    page-break-after: auto;
+  }
+
+  /* Une étiquette ne doit jamais être coupée entre deux pages. */
+  .etiquette {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
