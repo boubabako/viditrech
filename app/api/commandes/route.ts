@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { ApiError, errorResponse } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { numeroCommande } from '@/lib/identifiers';
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
 
         const article = variante.articleCouleur.article;
         if (variante.articleCouleur.deletedAt || article.deletedAt || article.rayon.deletedAt || !article.rayon.actif) {
-          throw new ApiError(409, `${article.nom} n’est plus disponible`);
+          throw new ApiError(409, `${article.nom} nâ€™est plus disponible`);
         }
 
         const disponible = locked[0].quantiteStock - locked[0].quantiteReservee;
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
       const created = await tx.commande.create({
         data: {
           numero: numeroCommande(),
-          qrToken: randomToken(32),
+          qrToken: randomToken(12),
           clientNom: body.data.clientNom,
           clientTelephone: body.data.clientTelephone,
           mode: body.data.mode,

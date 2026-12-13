@@ -36,6 +36,7 @@ async function parse(response: Response) {
 
 export function CashRegister() {
   const html5Ref = useRef<{ stop: () => Promise<void>; clear: () => void; isScanning?: boolean } | null>(null);
+  const detectionEnCours = useRef(false);
   const [scanning, setScanning] = useState(false);
   const [token, setToken] = useState('');
   const [items, setItems] = useState<CartLine[]>([]);
@@ -76,14 +77,37 @@ export function CashRegister() {
     }
 
     try {
-      const { Html5Qrcode } = await import('html5-qrcode');
-      const instance = new Html5Qrcode('zone-scan-caisse');
+      const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
+      const instance = new Html5Qrcode('zone-scan-caisse', {
+        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+        verbose: false
+      });
       html5Ref.current = instance;
       await instance.start(
-        { facingMode: 'environment' },
-        { fps: 8, qrbox: { width: 230, height: 230 } },
+        {
+          facingMode: 'environment',
+          // Haute résolution : indispensable pour lire les QR denses sur téléphone.
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        } as MediaTrackConstraints,
+        {
+          fps: 10,
+          // Zone de scan adaptative (70 % du cadre) : le QR peut être grand ou petit.
+          qrbox: (largeur: number, hauteur: number) => {
+            const cote = Math.floor(Math.min(largeur, hauteur) * 0.7);
+            return { width: cote, height: cote };
+          },
+          aspectRatio: 1
+        },
         (texte) => {
-          void stopCamera().then(() => scanner(texte));
+          // Traitement immédiat en parallèle de la fermeture caméra :
+          // la commande s'affiche sans attendre.
+          if (detectionEnCours.current) return;
+          detectionEnCours.current = true;
+          void stopCamera().finally(() => {
+            detectionEnCours.current = false;
+          });
+          void scanner(texte);
         },
         () => undefined
       );

@@ -113,6 +113,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
 
   if (!commande || !cle || cle !== commande.qrToken) notFound();
 
+  const qrTicket = commande.mode !== 'LIVRAISON' ? await qrDataUrl(commande.qrToken, 300) : undefined;
   const livraison = commande.mode === 'LIVRAISON';
   let svg: string;
   if (livraison) {
@@ -125,7 +126,6 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
       lignes: commande.lignes
     });
   } else {
-    const qr = await qrDataUrl(commande.qrToken, 300);
     svg = ticketSvg({
       numero: commande.numero,
       client: commande.clientNom,
@@ -133,7 +133,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
       total: commande.totalFcfa,
       statut: commande.statut,
       lignes: commande.lignes,
-      qr
+      qr: qrTicket ?? ''
     });
   }
   const image = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -158,7 +158,16 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
               Présentez ce QR code à la caisse en boutique pour payer et récupérer votre commande.
             </p>
           )}
-          <TelechargerTicket svg={svg} numero={commande.numero} libelle={livraison ? 'Enregistrer le reçu en JPG' : 'Enregistrer le ticket en JPG'} />
+          <TelechargerTicket
+            numero={commande.numero}
+            client={commande.clientNom}
+            telephone={formatTelephoneCI(commande.clientTelephone)}
+            total={commande.totalFcfa}
+            lignes={commande.lignes}
+            qrDataUrl={qrTicket}
+            livraison={livraison ? { adresse: commande.adresse ?? '' } : undefined}
+            libelle={livraison ? 'Enregistrer le reçu en JPG' : 'Enregistrer le ticket en JPG'}
+          />
           <Link href="/" className="bouton bouton-clair mt-3 w-full">Retour au catalogue</Link>
         </aside>
       </section>

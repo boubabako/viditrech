@@ -37,8 +37,8 @@ export function CourbeVentes({ points }: { points: PointVente[] }) {
     : '';
 
   return (
-    <div className="overflow-x-auto">
-      <svg viewBox={`0 0 ${w} ${h}`} className="min-w-[520px]" role="img" aria-label="Courbe des ventes">
+    <div className="overflow-x-auto pb-1" style={{ WebkitOverflowScrolling: 'touch' }}>
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full min-w-[560px]" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Courbe des ventes">
         <defs>
           <linearGradient id="zoneVentes" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" stopColor="#B0125B" stopOpacity="0.35" />
@@ -74,6 +74,7 @@ export function CourbeVentes({ points }: { points: PointVente[] }) {
           </g>
         ))}
       </svg>
+      <p className="mt-1 text-center text-[11px] font-semibold text-[#1C1030]/40 sm:hidden">← glissez pour voir toute la courbe →</p>
     </div>
   );
 }
