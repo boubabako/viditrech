@@ -29,6 +29,7 @@ export function ArticlePurchasePanel({ article }: { article: Article }) {
   const couleur = article.couleurs.find((item) => item.id === couleurId) ?? article.couleurs[0];
   const variante = couleur?.variantes.find((item) => item.id === varianteId);
   const disponible = variante ? variante.quantiteStock - variante.quantiteReservee : 0;
+  const couleurRupture = couleur ? !couleur.variantes.some((entry) => entry.quantiteStock - entry.quantiteReservee > 0) : false;
   const articleDisponible = useMemo(
     () => article.couleurs.some((item) => item.variantes.some((entry) => entry.quantiteStock - entry.quantiteReservee > 0)),
     [article]
@@ -92,18 +93,29 @@ export function ArticlePurchasePanel({ article }: { article: Article }) {
         {article.description ? <p className="mt-6 text-[#1C1030]/70">{article.description}</p> : null}
 
         <div className="mt-8">
-          <p className="mb-3 font-bold">Couleur · {couleur?.nomCouleur}</p>
+          <p className="mb-3 font-bold">
+            Couleur · {couleur?.nomCouleur}
+            {couleurRupture ? <span className="ml-2 rounded-full bg-red-100 px-2.5 py-1 text-xs font-black text-red-700">Rupture de stock</span> : null}
+          </p>
           <div className="flex flex-wrap gap-3">
-            {article.couleurs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="h-11 w-11 rounded-full border-2"
-                style={{ background: item.codeCouleur ?? '#ddd', borderColor: item.id === couleur?.id ? '#1C1030' : 'transparent' }}
-                onClick={() => choisirCouleur(item.id)}
-                aria-label={item.nomCouleur}
-              />
-            ))}
+            {article.couleurs.map((item) => {
+              const stockCouleur = item.variantes.reduce((sum, entry) => sum + Math.max(0, entry.quantiteStock - entry.quantiteReservee), 0);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={stockCouleur <= 0 ? `${item.nomCouleur} — rupture de stock` : item.nomCouleur}
+                  className={`relative h-11 w-11 rounded-full border-2 transition ${stockCouleur <= 0 ? 'opacity-40' : ''}`}
+                  style={{ background: item.codeCouleur ?? '#ddd', borderColor: item.id === couleur?.id ? '#1C1030' : 'transparent' }}
+                  onClick={() => choisirCouleur(item.id)}
+                  aria-label={item.nomCouleur}
+                >
+                  {stockCouleur <= 0 ? (
+                    <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-lg font-black text-red-600">✕</span>
+                  ) : null}
+                </button>
+              );
+            })}
           </div>
         </div>
 
