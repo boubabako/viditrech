@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
               create: couleur.variantes.map((variante) => ({
                 taille: variante.taille,
                 quantiteStock: variante.quantiteStock,
-                qrToken: randomToken(24)
+                qrToken: randomToken(12)
               }))
             }
           }))

@@ -114,7 +114,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
                 articleCouleurId: couleur.id,
                 taille: varianteInput.taille,
                 quantiteStock: varianteInput.quantiteStock,
-                qrToken: randomToken(24)
+                qrToken: randomToken(12)
               }
             });
           }

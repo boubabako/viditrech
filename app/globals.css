@@ -302,8 +302,9 @@ a {
 }
 
 .etiquette-corps img {
-  width: 26mm;
-  height: 26mm;
+  /* 30mm : plus le QR est grand, plus le scan est fiable à la caisse. */
+  width: 30mm;
+  height: 30mm;
   margin-top: 2mm;
 }
 
