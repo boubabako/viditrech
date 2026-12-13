@@ -47,11 +47,15 @@ export function CashRegister() {
   const [erreur, setErreur] = useState('');
   const [lignesRetirees, setLignesRetirees] = useState<string[]>([]);
   const [confirmationOuverte, setConfirmationOuverte] = useState(false);
+  const [scanDebug, setScanDebug] = useState('');
 
-  // Le total d'une commande exclut les lignes retirées avant encaissement.
-  const total = commande
+  // Le total additionne les lignes de commande conservées et les articles
+  // scannés en supplément (les deux peuvent coexister avant encaissement).
+  const totalCommande = commande
     ? commande.lignes.filter((ligne) => !lignesRetirees.includes(ligne.id)).reduce((sum, ligne) => sum + ligne.prixUnitaire * ligne.quantite, 0)
-    : items.reduce((sum, item) => sum + item.prix * item.quantite, 0);
+    : 0;
+  const totalSupplements = items.reduce((sum, item) => sum + item.prix * item.quantite, 0);
+  const total = totalCommande + totalSupplements;
 
 
   useEffect(() => {
@@ -70,6 +74,7 @@ export function CashRegister() {
     const zone = document.getElementById('zone-scan-caisse');
     if (zone) zone.innerHTML = '';
     setScanning(false);
+    setScanDebug('');
   }
 
   async function startCamera() {
@@ -119,6 +124,15 @@ export function CashRegister() {
       scannerRef.current = instance;
       await instance.start();
       setScanning(true);
+      // Diagnostic visible : la résolution réellement capturée permet de comprendre
+      // les échecs de détection à distance (iPhone notamment).
+      window.setTimeout(() => {
+        if (video.videoWidth) {
+          setScanDebug(`caméra ${video.videoWidth}×${video.videoHeight} — moteur actif, présentez un QR`);
+        } else {
+          setScanDebug('flux vidéo sans dimensions — signalez ce message');
+        }
+      }, 1500);
     } catch (error) {
       await stopCamera();
       const brut = error instanceof Error ? `${error.name} ${error.message}` : String(error);
@@ -153,13 +167,14 @@ export function CashRegister() {
       if (data.type === 'COMMANDE') {
         if (data.commande.dejaPayee) throw new Error('Ce ticket a déjà été payé');
         setCommande(data.commande);
-        setItems([]);
+        // Les articles déjà scannés sont CONSERVÉS : ils viendront s'ajouter à la commande.
         setLignesRetirees([]);
 
         setMessage(`Commande ${data.commande.numero} chargée`);
       } else if (data.type === 'VARIANTE') {
         const variante = data.variante as ScannedVariante;
-        setCommande(null);
+        // La commande éventuellement chargée est CONSERVÉE :
+        // l'article scanné s'ajoute en supplément avant encaissement.
         setItems((current) => {
           const existing = current.find((item) => item.id === variante.id);
           if (!existing) return [...current, { ...variante, quantite: 1 }];
@@ -167,7 +182,7 @@ export function CashRegister() {
             item.id === variante.id ? { ...item, quantite: Math.min(item.disponible, item.quantite + 1) } : item
           );
         });
-        setMessage(`${variante.articleNom} ajouté`);
+        setMessage(`${variante.articleNom} ajouté${commande ? ' en supplément de la commande' : ''}`);
       }
       setToken('');
     } catch (error) {
@@ -201,9 +216,10 @@ export function CashRegister() {
     setErreur('');
     setRecuUrl('');
     try {
+      const articlesSupplement = items.map((item) => ({ varianteId: item.id, quantite: item.quantite }));
       const payload = commande
-        ? { mode: 'COMMANDE', commandeToken: commande.token, montantRecu: total, lignesRetirees }
-        : { mode: 'DIRECTE', articles: items.map((item) => ({ varianteId: item.id, quantite: item.quantite })), montantRecu: total };
+        ? { mode: 'COMMANDE', commandeToken: commande.token, montantRecu: total, lignesRetirees, articles: articlesSupplement }
+        : { mode: 'DIRECTE', articles: articlesSupplement, montantRecu: total };
 
       const data = await parse(
         await fetch('/api/caisse/ventes', {
@@ -241,6 +257,7 @@ export function CashRegister() {
         <button type="button" className="bouton bouton-secondaire mt-4 w-full" onClick={scanning ? stopCamera : startCamera}>
           {scanning ? 'Arrêter la caméra' : 'Scanner avec la caméra'}
         </button>
+        {scanDebug ? <p className="mt-2 text-center text-xs font-semibold text-[#1C1030]/50">{scanDebug}</p> : null}
       </section>
 
       <section className="carte p-6">
@@ -260,41 +277,52 @@ export function CashRegister() {
         ) : null}
 
         <div className="mt-6 space-y-3">
-          {(commande?.lignes ?? items).map((ligne) => {
-            const isOrder = Boolean(commande);
-            const key = 'id' in ligne ? ligne.id : '';
-            const nom = 'nomArticle' in ligne ? ligne.nomArticle : ligne.articleNom;
-            const quantite = ligne.quantite;
-            const prix = 'prixUnitaire' in ligne ? ligne.prixUnitaire : ligne.prix;
-            const retiree = isOrder && lignesRetirees.includes(key);
+          {/* Lignes de la commande scannée */}
+          {commande?.lignes.map((ligne) => {
+            const retiree = lignesRetirees.includes(ligne.id);
             return (
-              <div key={key} className={`grid gap-3 rounded-2xl border p-4 transition md:grid-cols-[1fr_110px_auto] md:items-center ${retiree ? 'border-red-200 bg-red-50/60 opacity-60' : 'border-[#1C1030]/10'}`}>
+              <div key={ligne.id} className={`grid gap-3 rounded-2xl border p-4 transition md:grid-cols-[1fr_110px_auto] md:items-center ${retiree ? 'border-red-200 bg-red-50/60 opacity-60' : 'border-[#1C1030]/10'}`}>
                 <div>
-                  <p className={`font-bold ${retiree ? 'line-through' : ''}`}>{nom}</p>
-                  <p className="text-sm text-[#1C1030]/60">{ligne.couleur} · {ligne.taille} × {quantite}</p>
+                  <p className={`font-bold ${retiree ? 'line-through' : ''}`}>{ligne.nomArticle}</p>
+                  <p className="text-sm text-[#1C1030]/60">{ligne.couleur} · {ligne.taille} × {ligne.quantite}</p>
                 </div>
-                <p className="font-bold">{(prix * quantite).toLocaleString('fr-FR')} FCFA</p>
+                <p className="font-bold">{(ligne.prixUnitaire * ligne.quantite).toLocaleString('fr-FR')} FCFA</p>
                 <div className="flex items-center gap-2">
-                  {isOrder ? (
-                    <button
-                      type="button"
-                      className={retiree ? 'bouton bouton-clair !px-3 !py-2 text-xs' : 'bouton-danger-mini'}
-                      onClick={() => (retiree ? restaurerLigneCommande(key) : retirerLigneCommande(key))}
-                    >
-                      {retiree ? '↩ Remettre' : '✕ Retirer'}
-                    </button>
-                  ) : (
-                    <>
-                      <input className="champ !w-20" type="number" min={1} max={(ligne as CartLine).disponible} value={quantite} onChange={(event) => updateQuantity((ligne as CartLine).id, Number(event.target.value))} />
-                      <button type="button" className="bouton-danger-mini" onClick={() => retirerArticle(key)} aria-label={`Retirer ${nom}`}>
-                        ✕
-                      </button>
-                    </>
-                  )}
+                  <button
+                    type="button"
+                    className={retiree ? 'bouton bouton-clair !px-3 !py-2 text-xs' : 'bouton-danger-mini'}
+                    onClick={() => (retiree ? restaurerLigneCommande(ligne.id) : retirerLigneCommande(ligne.id))}
+                  >
+                    {retiree ? '↩ Remettre' : '✕ Retirer'}
+                  </button>
                 </div>
               </div>
             );
           })}
+
+          {/* Articles scannés en supplément (ou vente directe sans commande) */}
+          {items.length ? (
+            <>
+              {commande ? (
+                <p className="pt-2 text-xs font-black uppercase tracking-[0.15em] text-[#B0125B]">+ Articles ajoutés en supplément</p>
+              ) : null}
+              {items.map((ligne) => (
+                <div key={ligne.id} className="grid gap-3 rounded-2xl border border-[#B0125B]/25 bg-[#B0125B]/[0.03] p-4 md:grid-cols-[1fr_110px_auto] md:items-center">
+                  <div>
+                    <p className="font-bold">{ligne.articleNom}</p>
+                    <p className="text-sm text-[#1C1030]/60">{ligne.couleur} · {ligne.taille} × {ligne.quantite}</p>
+                  </div>
+                  <p className="font-bold">{(ligne.prix * ligne.quantite).toLocaleString('fr-FR')} FCFA</p>
+                  <div className="flex items-center gap-2">
+                    <input className="champ !w-20" type="number" min={1} max={ligne.disponible} value={ligne.quantite} onChange={(event) => updateQuantity(ligne.id, Number(event.target.value))} />
+                    <button type="button" className="bouton-danger-mini" onClick={() => retirerArticle(ligne.id)} aria-label={`Retirer ${ligne.articleNom}`}>
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </>
+          ) : null}
         </div>
 
         {!commande && !items.length ? <p className="mt-8 text-center text-[#1C1030]/60">Scannez un article ou un ticket de commande.</p> : null}
@@ -324,20 +352,24 @@ export function CashRegister() {
               <p className="mt-1 text-sm text-[#635975]">Vérifiez le détail avant de valider — aucune ligne ne pourra être modifiée après.</p>
 
               <div className="mt-5 space-y-2.5">
-                {(commande?.lignes.filter((ligne) => !lignesRetirees.includes(ligne.id)) ?? items).map((ligne) => {
-                  const nom = 'nomArticle' in ligne ? ligne.nomArticle : ligne.articleNom;
-                  const prix = 'prixUnitaire' in ligne ? ligne.prixUnitaire : ligne.prix;
-                  const key = 'id' in ligne ? ligne.id : nom;
-                  return (
-                    <div key={key} className="flex items-baseline justify-between gap-3 rounded-xl bg-[#F6F2F8] px-4 py-3">
-                      <div className="min-w-0">
-                        <p className="truncate font-bold text-[#1C1030]">{nom}</p>
-                        <p className="text-xs text-[#635975]">{ligne.couleur} · {ligne.taille} × {ligne.quantite}</p>
-                      </div>
-                      <p className="shrink-0 font-bold text-[#B0125B]">{(prix * ligne.quantite).toLocaleString('fr-FR')} F</p>
+                {(commande?.lignes.filter((ligne) => !lignesRetirees.includes(ligne.id)) ?? []).map((ligne) => (
+                  <div key={ligne.id} className="flex items-baseline justify-between gap-3 rounded-xl bg-[#F6F2F8] px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-[#1C1030]">{ligne.nomArticle}</p>
+                      <p className="text-xs text-[#635975]">{ligne.couleur} · {ligne.taille} × {ligne.quantite}</p>
                     </div>
-                  );
-                })}
+                    <p className="shrink-0 font-bold text-[#B0125B]">{(ligne.prixUnitaire * ligne.quantite).toLocaleString('fr-FR')} F</p>
+                  </div>
+                ))}
+                {items.map((ligne) => (
+                  <div key={ligne.id} className="flex items-baseline justify-between gap-3 rounded-xl bg-[#B0125B]/[0.06] px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-[#1C1030]">{ligne.articleNom}{commande ? ' (supplément)' : ''}</p>
+                      <p className="text-xs text-[#635975]">{ligne.couleur} · {ligne.taille} × {ligne.quantite}</p>
+                    </div>
+                    <p className="shrink-0 font-bold text-[#B0125B]">{(ligne.prix * ligne.quantite).toLocaleString('fr-FR')} F</p>
+                  </div>
+                ))}
                 {commande && lignesRetirees.length ? (
                   <p className="rounded-xl bg-red-50 px-4 py-2 text-xs font-semibold text-red-700">
                     {lignesRetirees.length} ligne(s) retirée(s) — remise(s) en rayon automatique, non encaissée(s).

@@ -107,6 +107,7 @@ export const venteSchema = z.discriminatedUnion('mode', [
     mode: z.literal('COMMANDE'),
     commandeToken: z.string().trim().min(8).max(200),
     lignesRetirees: z.array(z.string().trim().min(1).max(80)).max(100).optional(),
+    articles: z.array(lignePanierSchema).max(100).optional(),
     montantRecu: z.coerce.number().int().min(0).max(1_000_000_000)
   })
 ]);

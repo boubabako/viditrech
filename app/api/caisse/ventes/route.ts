@@ -40,6 +40,45 @@ export async function POST(request: NextRequest) {
       let total = 0;
       const lignes: SaleLine[] = [];
 
+      // Articles scannés à la caisse : vente directe ou suppléments ajoutés à une commande.
+      // Même logique dans les deux cas : vérification du disponible et sortie de stock.
+      async function encaisserArticles(articles: Array<{ varianteId: string; quantite: number }>) {
+        const quantites = new Map<string, number>();
+        for (const item of articles) {
+          quantites.set(item.varianteId, (quantites.get(item.varianteId) ?? 0) + item.quantite);
+        }
+
+        for (const [varianteId, quantite] of quantites) {
+          const locked = await lockVariante(tx, varianteId);
+          if (!locked) throw new ApiError(404, 'Variante introuvable');
+
+          const variante = await tx.variante.findUniqueOrThrow({
+            where: { id: varianteId },
+            include: { articleCouleur: { include: { article: true } } }
+          });
+          const disponible = locked.quantiteStock - locked.quantiteReservee;
+          if (disponible < quantite) {
+            throw new ApiError(409, `Stock insuffisant pour ${variante.articleCouleur.article.nom} taille ${variante.taille}`);
+          }
+
+          await tx.variante.update({
+            where: { id: varianteId },
+            data: { quantiteStock: { decrement: quantite } }
+          });
+
+          const prix = prixRemise(variante.articleCouleur.article.prixVente, variante.articleCouleur.article.remisePct);
+          total += prix * quantite;
+          lignes.push({
+            varianteId,
+            quantite,
+            prixUnitaire: prix,
+            nomArticle: variante.articleCouleur.article.nom,
+            couleur: variante.articleCouleur.nomCouleur,
+            taille: variante.taille
+          });
+        }
+      }
+
       if (body.data.mode === 'COMMANDE') {
         const commandes = await tx.$queryRaw<Array<{ id: string }>>`
           SELECT "id" FROM "Commande" WHERE "qrToken" = ${body.data.commandeToken} FOR UPDATE
@@ -66,7 +105,6 @@ export async function POST(request: NextRequest) {
           throw new ApiError(400, 'Toutes les lignes sont retirées : utilisez l’annulation de commande à la place');
         }
         total = commande.lignes.filter((l) => !retirees.has(l.id)).reduce((sum, l) => sum + l.prixUnitaire * l.quantite, 0);
-        if (body.data.montantRecu < total) throw new ApiError(400, 'Montant reçu insuffisant');
 
         // Les lignes retirées : la réservation est simplement relâchée, l'article retourne en rayon.
         for (const ligne of commande.lignes.filter((l) => retirees.has(l.id))) {
@@ -101,48 +139,20 @@ export async function POST(request: NextRequest) {
           });
         }
 
+        // Articles scannés en supplément de la commande avant encaissement.
+        if (body.data.articles?.length) {
+          await encaisserArticles(body.data.articles);
+        }
+
         await tx.commande.update({
           where: { id: commande.id },
           data: { statut: 'ENCAISSEE', encaisseeAt: new Date() }
         });
       } else {
-        const quantites = new Map<string, number>();
-        for (const item of body.data.articles) {
-          quantites.set(item.varianteId, (quantites.get(item.varianteId) ?? 0) + item.quantite);
-        }
-
-        for (const [varianteId, quantite] of quantites) {
-          const locked = await lockVariante(tx, varianteId);
-          if (!locked) throw new ApiError(404, 'Variante introuvable');
-
-          const variante = await tx.variante.findUniqueOrThrow({
-            where: { id: varianteId },
-            include: { articleCouleur: { include: { article: true } } }
-          });
-          const disponible = locked.quantiteStock - locked.quantiteReservee;
-          if (disponible < quantite) {
-            throw new ApiError(409, `Stock insuffisant pour ${variante.articleCouleur.article.nom} taille ${variante.taille}`);
-          }
-
-          await tx.variante.update({
-            where: { id: varianteId },
-            data: { quantiteStock: { decrement: quantite } }
-          });
-
-          const prix = prixRemise(variante.articleCouleur.article.prixVente, variante.articleCouleur.article.remisePct);
-          total += prix * quantite;
-          lignes.push({
-            varianteId,
-            quantite,
-            prixUnitaire: prix,
-            nomArticle: variante.articleCouleur.article.nom,
-            couleur: variante.articleCouleur.nomCouleur,
-            taille: variante.taille
-          });
-        }
-
-        if (body.data.montantRecu < total) throw new ApiError(400, 'Montant reçu insuffisant');
+        await encaisserArticles(body.data.articles);
       }
+
+      if (body.data.montantRecu < total) throw new ApiError(400, 'Montant reçu insuffisant');
 
       const vente = await tx.vente.create({
         data: {

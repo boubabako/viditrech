@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ erreur: 'Code inconnu' }, { status: 404 });
+    return NextResponse.json({ erreur: 'Code inconnu — si c’est une étiquette imprimée avant la mise à jour des QR, réimprimez-la depuis l’espace Étiquettes' }, { status: 404 });
   } catch (error) {
     return errorResponse(error);
   }

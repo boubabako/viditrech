@@ -199,21 +199,26 @@ a {
 
 .a4-page {
   width: 210mm;
+  /* 295mm et non 297 : marge de sécurité contre les arrondis des navigateurs
+     qui créeraient une page blanche supplémentaire. */
+  height: 295mm;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  /* 3 x 94mm + 2 x 5mm de marges = 292mm : tient dans les 297mm de l'A4,
-     sinon la derniere ligne d'etiquettes est coupee par le saut de page. */
-  grid-template-rows: repeat(3, 94mm);
-  gap: 0;
+  /* Grille 3x3 avec espaces de coupe : 3 x 88mm + marges et espaces = pile 287mm utiles.
+     Chaque etiquette est entouree d'une bordure pointillee qui sert de guide de decoupe. */
+  grid-template-rows: repeat(3, 88mm);
+  gap: 2mm;
   padding: 5mm;
   page-break-after: always;
   overflow: hidden;
+  box-sizing: border-box;
 }
 
 .etiquette {
   display: flex;
   flex-direction: column;
-  box-shadow: 0 0 0 0.2mm rgba(28, 16, 48, 0.28);
+  /* Bordure pointillée = guide de découpe à l'impression. */
+  border: 0.3mm dashed rgba(28, 16, 48, 0.45);
   overflow: hidden;
 }
 
