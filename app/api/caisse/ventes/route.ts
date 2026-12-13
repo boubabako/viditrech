@@ -59,10 +59,25 @@ export async function POST(request: NextRequest) {
         }
 
         commandeId = commande.id;
-        total = commande.totalFcfa;
+        const retirees = new Set(body.data.lignesRetirees ?? []);
+        const inconnues = [...retirees].filter((id) => !commande.lignes.some((l) => l.id === id));
+        if (inconnues.length) throw new ApiError(400, 'Ligne à retirer inconnue dans cette commande');
+        if (retirees.size >= commande.lignes.length) {
+          throw new ApiError(400, 'Toutes les lignes sont retirées : utilisez l’annulation de commande à la place');
+        }
+        total = commande.lignes.filter((l) => !retirees.has(l.id)).reduce((sum, l) => sum + l.prixUnitaire * l.quantite, 0);
         if (body.data.montantRecu < total) throw new ApiError(400, 'Montant reçu insuffisant');
 
-        for (const ligne of commande.lignes) {
+        // Les lignes retirées : la réservation est simplement relâchée, l'article retourne en rayon.
+        for (const ligne of commande.lignes.filter((l) => retirees.has(l.id))) {
+          await lockVariante(tx, ligne.varianteId);
+          await tx.variante.update({
+            where: { id: ligne.varianteId },
+            data: { quantiteReservee: { decrement: ligne.quantite } }
+          });
+        }
+
+        for (const ligne of commande.lignes.filter((l) => !retirees.has(l.id))) {
           const locked = await lockVariante(tx, ligne.varianteId);
           if (!locked) throw new ApiError(404, `Variante introuvable : ${ligne.nomArticle}`);
           if (locked.quantiteStock < ligne.quantite || locked.quantiteReservee < ligne.quantite) {

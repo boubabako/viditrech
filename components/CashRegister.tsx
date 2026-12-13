@@ -45,8 +45,13 @@ export function CashRegister() {
   const [recuUrl, setRecuUrl] = useState('');
   const [message, setMessage] = useState('');
   const [erreur, setErreur] = useState('');
+  const [lignesRetirees, setLignesRetirees] = useState<string[]>([]);
+  const [confirmationOuverte, setConfirmationOuverte] = useState(false);
 
-  const total = commande ? commande.totalFcfa : items.reduce((sum, item) => sum + item.prix * item.quantite, 0);
+  // Le total d'une commande exclut les lignes retirées avant encaissement.
+  const total = commande
+    ? commande.lignes.filter((ligne) => !lignesRetirees.includes(ligne.id)).reduce((sum, ligne) => sum + ligne.prixUnitaire * ligne.quantite, 0)
+    : items.reduce((sum, item) => sum + item.prix * item.quantite, 0);
 
 
   useEffect(() => {
@@ -145,6 +150,7 @@ export function CashRegister() {
         if (data.commande.dejaPayee) throw new Error('Ce ticket a déjà été payé');
         setCommande(data.commande);
         setItems([]);
+        setLignesRetirees([]);
 
         setMessage(`Commande ${data.commande.numero} chargée`);
       } else if (data.type === 'VARIANTE') {
@@ -174,12 +180,25 @@ export function CashRegister() {
     setItems((current) => current.map((item) => item.id === id ? { ...item, quantite: Math.max(1, Math.min(item.disponible, quantite)) } : item));
   }
 
+  function retirerArticle(id: string) {
+    setItems((current) => current.filter((item) => item.id !== id));
+  }
+
+  function retirerLigneCommande(ligneId: string) {
+    setLignesRetirees((current) => [...current, ligneId]);
+  }
+
+  function restaurerLigneCommande(ligneId: string) {
+    setLignesRetirees((current) => current.filter((id) => id !== ligneId));
+  }
+
   async function encaisser() {
+    setConfirmationOuverte(false);
     setErreur('');
     setRecuUrl('');
     try {
       const payload = commande
-        ? { mode: 'COMMANDE', commandeToken: commande.token, montantRecu: total }
+        ? { mode: 'COMMANDE', commandeToken: commande.token, montantRecu: total, lignesRetirees }
         : { mode: 'DIRECTE', articles: items.map((item) => ({ varianteId: item.id, quantite: item.quantite })), montantRecu: total };
 
       const data = await parse(
@@ -193,6 +212,7 @@ export function CashRegister() {
       setMessage(`Vente ${data.vente.numero} encaissée`);
       setItems([]);
       setCommande(null);
+      setLignesRetirees([]);
 
     } catch (error) {
       setErreur(error instanceof Error ? error.message : 'Encaissement impossible');
@@ -242,18 +262,32 @@ export function CashRegister() {
             const nom = 'nomArticle' in ligne ? ligne.nomArticle : ligne.articleNom;
             const quantite = ligne.quantite;
             const prix = 'prixUnitaire' in ligne ? ligne.prixUnitaire : ligne.prix;
+            const retiree = isOrder && lignesRetirees.includes(key);
             return (
-              <div key={key} className="grid gap-3 rounded-2xl border border-[#1C1030]/10 p-4 md:grid-cols-[1fr_120px_130px] md:items-center">
+              <div key={key} className={`grid gap-3 rounded-2xl border p-4 transition md:grid-cols-[1fr_110px_auto] md:items-center ${retiree ? 'border-red-200 bg-red-50/60 opacity-60' : 'border-[#1C1030]/10'}`}>
                 <div>
-                  <p className="font-bold">{nom}</p>
-                  <p className="text-sm text-[#1C1030]/60">{ligne.couleur} · {ligne.taille}</p>
+                  <p className={`font-bold ${retiree ? 'line-through' : ''}`}>{nom}</p>
+                  <p className="text-sm text-[#1C1030]/60">{ligne.couleur} · {ligne.taille} × {quantite}</p>
                 </div>
-                <p className="font-bold">{prix.toLocaleString('fr-FR')} FCFA</p>
-                {isOrder ? (
-                  <p>× {quantite}</p>
-                ) : (
-                  <input className="champ" type="number" min={1} max={(ligne as CartLine).disponible} value={quantite} onChange={(event) => updateQuantity((ligne as CartLine).id, Number(event.target.value))} />
-                )}
+                <p className="font-bold">{(prix * quantite).toLocaleString('fr-FR')} FCFA</p>
+                <div className="flex items-center gap-2">
+                  {isOrder ? (
+                    <button
+                      type="button"
+                      className={retiree ? 'bouton bouton-clair !px-3 !py-2 text-xs' : 'bouton-danger-mini'}
+                      onClick={() => (retiree ? restaurerLigneCommande(key) : retirerLigneCommande(key))}
+                    >
+                      {retiree ? '↩ Remettre' : '✕ Retirer'}
+                    </button>
+                  ) : (
+                    <>
+                      <input className="champ !w-20" type="number" min={1} max={(ligne as CartLine).disponible} value={quantite} onChange={(event) => updateQuantity((ligne as CartLine).id, Number(event.target.value))} />
+                      <button type="button" className="bouton-danger-mini" onClick={() => retirerArticle(key)} aria-label={`Retirer ${nom}`}>
+                        ✕
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -266,7 +300,7 @@ export function CashRegister() {
             <p className="text-sm font-bold">Total à encaisser</p>
             <p className="font-[family-name:var(--font-bodoni)] text-3xl font-black">{total.toLocaleString('fr-FR')} FCFA</p>
           </div>
-          <button type="button" className="bouton mt-5 w-full" disabled={total <= 0} onClick={encaisser}>
+          <button type="button" className="bouton mt-5 w-full" disabled={total <= 0} onClick={() => setConfirmationOuverte(true)}>
             Encaisser le montant exact
           </button>
         </div>
@@ -275,6 +309,55 @@ export function CashRegister() {
         {erreur ? <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 font-semibold text-red-700">{erreur}</p> : null}
         {recuUrl ? <Link href={recuUrl} className="bouton bouton-secondaire mt-4 w-full">Voir et imprimer le reçu</Link> : null}
       </section>
+
+      {confirmationOuverte ? (
+        <div role="alertdialog" aria-modal="true" aria-label="Confirmer l'encaissement" className="fixed inset-0 z-[95] flex items-center justify-center p-5">
+          <button type="button" aria-label="Fermer" className="absolute inset-0 bg-[#1C1030]/60 backdrop-blur-sm" onClick={() => setConfirmationOuverte(false)} />
+          <div className="popup-entree relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl">
+            <div className="h-1.5 shrink-0 bg-gradient-to-r from-[#FFD23F] via-[#FF8A00] to-[#B0125B]" />
+            <div className="overflow-y-auto p-7">
+              <h2 className="font-[family-name:var(--font-bodoni)] text-3xl text-[#1C1030]">Confirmer l’encaissement</h2>
+              <p className="mt-1 text-sm text-[#635975]">Vérifiez le détail avant de valider — aucune ligne ne pourra être modifiée après.</p>
+
+              <div className="mt-5 space-y-2.5">
+                {(commande?.lignes.filter((ligne) => !lignesRetirees.includes(ligne.id)) ?? items).map((ligne) => {
+                  const nom = 'nomArticle' in ligne ? ligne.nomArticle : ligne.articleNom;
+                  const prix = 'prixUnitaire' in ligne ? ligne.prixUnitaire : ligne.prix;
+                  const key = 'id' in ligne ? ligne.id : nom;
+                  return (
+                    <div key={key} className="flex items-baseline justify-between gap-3 rounded-xl bg-[#F6F2F8] px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-[#1C1030]">{nom}</p>
+                        <p className="text-xs text-[#635975]">{ligne.couleur} · {ligne.taille} × {ligne.quantite}</p>
+                      </div>
+                      <p className="shrink-0 font-bold text-[#B0125B]">{(prix * ligne.quantite).toLocaleString('fr-FR')} F</p>
+                    </div>
+                  );
+                })}
+                {commande && lignesRetirees.length ? (
+                  <p className="rounded-xl bg-red-50 px-4 py-2 text-xs font-semibold text-red-700">
+                    {lignesRetirees.length} ligne(s) retirée(s) — remise(s) en rayon automatique, non encaissée(s).
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="mt-5 flex items-center justify-between rounded-2xl bg-[#FFD23F]/40 px-5 py-4">
+                <p className="font-bold text-[#1C1030]">Total à encaisser</p>
+                <p className="font-[family-name:var(--font-bodoni)] text-3xl font-black text-[#1C1030]">{total.toLocaleString('fr-FR')} FCFA</p>
+              </div>
+
+              <div className="mt-6 flex gap-3">
+                <button type="button" className="bouton bouton-clair flex-1" onClick={() => setConfirmationOuverte(false)} autoFocus>
+                  ← Modifier
+                </button>
+                <button type="button" className="bouton flex-1" onClick={encaisser}>
+                  Confirmer ✓
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

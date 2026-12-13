@@ -116,11 +116,11 @@ export function ArticlePurchasePanel({ article }: { article: Article }) {
                 <button
                   key={item.id}
                   type="button"
-                  className={`bouton px-4 py-2 ${item.id === varianteId ? '' : 'bouton-clair'}`}
+                  className={`bouton px-4 py-2 ${item.id === varianteId ? '' : 'bouton-clair'} ${stock <= 0 ? '!border-red-200 !bg-red-50 !text-red-600 line-through opacity-80' : ''}`}
                   disabled={stock <= 0}
                   onClick={() => setVarianteId(item.id)}
                 >
-                  {item.taille} · {stock}
+                  {item.taille}{stock <= 0 ? ' · Rupture de stock' : ''}
                 </button>
               );
             })}

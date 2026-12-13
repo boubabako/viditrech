@@ -785,3 +785,26 @@ html[data-evenement] .lien-actif .text-\[\#B0125B\] { color: #B0125B; }
 @media (prefers-reduced-motion: reduce) {
   .popup-entree { animation: none; }
 }
+
+/* Petit bouton de retrait d'article a la caisse */
+.bouton-danger-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.9rem;
+  background: #FDECEA;
+  color: #C62828;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1px solid #F5C6C0;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.bouton-danger-mini:hover {
+  background: #C62828;
+  color: #fff;
+  border-color: #C62828;
+}
