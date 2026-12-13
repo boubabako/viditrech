@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+﻿import { PrismaClient } from '@prisma/client';
 import { hashPassword, randomToken } from '../lib/password';
 import { slugify } from '../lib/slug';
 
@@ -69,8 +69,8 @@ const ARTICLES: ArticleSeed[] = [
   {
     slug: 'robe-wax-eclat-fuchsia',
     rayon: 'robes',
-    nom: 'Robe wax éclat fuchsia',
-    description: 'Robe midi en wax premium, coupe évasée et finitions soignées.',
+    nom: 'Robe wax Ã©clat fuchsia',
+    description: 'Robe midi en wax premium, coupe Ã©vasÃ©e et finitions soignÃ©es.',
     prixVente: 25000,
     couleurs: [
       { nomCouleur: 'Fuchsia', codeCouleur: '#B0125B', imageUrl: IMAGES.robe, tailles: TAILLES_HABIT },
@@ -80,19 +80,19 @@ const ARTICLES: ArticleSeed[] = [
   {
     slug: 'robe-soiree-prune',
     rayon: 'robes',
-    nom: 'Robe soirée prune',
-    description: 'Robe de soirée fluide avec tombé élégant et doublure confortable.',
+    nom: 'Robe soirÃ©e prune',
+    description: 'Robe de soirÃ©e fluide avec tombÃ© Ã©lÃ©gant et doublure confortable.',
     prixVente: 32000,
     couleurs: [
       { nomCouleur: 'Prune', codeCouleur: '#1C1030', imageUrl: IMAGES.mode, tailles: [['S', 3], ['M', 6], ['L', 4]] },
-      { nomCouleur: 'Doré', codeCouleur: '#D4AF37', imageUrl: IMAGES.boutique, ordre: 1, tailles: [['S', 2], ['M', 3], ['L', 2]] }
+      { nomCouleur: 'DorÃ©', codeCouleur: '#D4AF37', imageUrl: IMAGES.boutique, ordre: 1, tailles: [['S', 2], ['M', 3], ['L', 2]] }
     ]
   },
   {
     slug: 'chemise-oxford-blanche',
     rayon: 'chemises',
     nom: 'Chemise Oxford blanche',
-    description: 'Chemise Oxford en coton, col boutonné et coupe régulière.',
+    description: 'Chemise Oxford en coton, col boutonnÃ© et coupe rÃ©guliÃ¨re.',
     prixVente: 18000,
     couleurs: [
       { nomCouleur: 'Blanc', codeCouleur: '#F8FAFC', imageUrl: IMAGES.chemise, tailles: TAILLES_HABIT },
@@ -103,7 +103,7 @@ const ARTICLES: ArticleSeed[] = [
     slug: 'chemise-lin-beige',
     rayon: 'chemises',
     nom: 'Chemise lin beige',
-    description: 'Chemise légère en lin mélangé, idéale pour les journées chaudes.',
+    description: 'Chemise lÃ©gÃ¨re en lin mÃ©langÃ©, idÃ©ale pour les journÃ©es chaudes.',
     prixVente: 20000,
     couleurs: [
       { nomCouleur: 'Beige', codeCouleur: '#D6B98C', imageUrl: IMAGES.chemise, tailles: [['S', 4], ['M', 5], ['L', 4], ['XL', 2]] }
@@ -113,7 +113,7 @@ const ARTICLES: ArticleSeed[] = [
     slug: 'pantalon-tailleur-prune',
     rayon: 'pantalons',
     nom: 'Pantalon tailleur prune',
-    description: 'Pantalon habillé à pinces, taille mi-haute et coupe droite.',
+    description: 'Pantalon habillÃ© Ã  pinces, taille mi-haute et coupe droite.',
     prixVente: 22000,
     couleurs: [
       { nomCouleur: 'Prune', codeCouleur: '#1C1030', imageUrl: IMAGES.boutique, tailles: [['38', 3], ['40', 5], ['42', 5], ['44', 4], ['46', 2]] }
@@ -123,7 +123,7 @@ const ARTICLES: ArticleSeed[] = [
     slug: 'jean-slim-indigo',
     rayon: 'pantalons',
     nom: 'Jean slim indigo',
-    description: 'Jean stretch confortable, délavage indigo et coupe slim.',
+    description: 'Jean stretch confortable, dÃ©lavage indigo et coupe slim.',
     prixVente: 17000,
     remisePct: 15,
     couleurs: [
@@ -144,8 +144,8 @@ const ARTICLES: ArticleSeed[] = [
   {
     slug: 'tee-shirt-imprime-fuchsia',
     rayon: 'tee-shirts',
-    nom: 'Tee-shirt imprimé fuchsia',
-    description: 'Tee-shirt à motif graphique avec impression fuchsia.',
+    nom: 'Tee-shirt imprimÃ© fuchsia',
+    description: 'Tee-shirt Ã  motif graphique avec impression fuchsia.',
     prixVente: 9000,
     remisePct: 20,
     couleurs: [
@@ -155,8 +155,8 @@ const ARTICLES: ArticleSeed[] = [
   {
     slug: 'polo-pique-jaune',
     rayon: 'polos',
-    nom: 'Polo piqué jaune',
-    description: 'Polo en maille piquée, col côtelé et coupe droite.',
+    nom: 'Polo piquÃ© jaune',
+    description: 'Polo en maille piquÃ©e, col cÃ´telÃ© et coupe droite.',
     prixVente: 12000,
     couleurs: [
       { nomCouleur: 'Jaune', codeCouleur: '#FFD23F', imageUrl: IMAGES.polo, tailles: TAILLES_HABIT },
@@ -167,7 +167,7 @@ const ARTICLES: ArticleSeed[] = [
     slug: 'polo-marine-premium',
     rayon: 'polos',
     nom: 'Polo marine premium',
-    description: 'Polo premium à maille fine et boutons nacrés.',
+    description: 'Polo premium Ã  maille fine et boutons nacrÃ©s.',
     prixVente: 13500,
     couleurs: [
       { nomCouleur: 'Marine', codeCouleur: '#172554', imageUrl: IMAGES.polo, tailles: [['S', 3], ['M', 5], ['L', 5], ['XL', 3]] }
@@ -188,7 +188,7 @@ const ARTICLES: ArticleSeed[] = [
     slug: 'derbies-cuir-noir',
     rayon: 'chaussures',
     nom: 'Derbies cuir noir',
-    description: 'Derbies habillées en cuir lisse avec semelle cousue.',
+    description: 'Derbies habillÃ©es en cuir lisse avec semelle cousue.',
     prixVente: 45000,
     couleurs: [
       { nomCouleur: 'Noir', codeCouleur: '#111827', imageUrl: IMAGES.chaussure, tailles: TAILLES_POINTURES }
@@ -197,8 +197,8 @@ const ARTICLES: ArticleSeed[] = [
   {
     slug: 'sac-dos-cuir-brun',
     rayon: 'sacs',
-    nom: 'Sac à dos cuir brun',
-    description: 'Sac à dos en cuir vieilli, poche ordinateur et finitions métal.',
+    nom: 'Sac Ã  dos cuir brun',
+    description: 'Sac Ã  dos en cuir vieilli, poche ordinateur et finitions mÃ©tal.',
     prixVente: 28000,
     couleurs: [
       { nomCouleur: 'Brun', codeCouleur: '#7C4A2D', imageUrl: IMAGES.sacDos, tailles: [['Unique', 10]] }
@@ -207,8 +207,8 @@ const ARTICLES: ArticleSeed[] = [
   {
     slug: 'sac-main-fuchsia',
     rayon: 'sacs',
-    nom: 'Sac à main fuchsia',
-    description: 'Sac à main structuré avec bandoulière amovible.',
+    nom: 'Sac Ã  main fuchsia',
+    description: 'Sac Ã  main structurÃ© avec bandouliÃ¨re amovible.',
     prixVente: 26000,
     couleurs: [
       { nomCouleur: 'Fuchsia', codeCouleur: '#B0125B', imageUrl: IMAGES.sac, tailles: [['Unique', 8]] },
@@ -377,17 +377,17 @@ async function main() {
   const caissePassword = process.env.DEMO_CAISSE_PASSWORD ?? 'Caisse2026!';
 
   const [patron, caissiere] = await Promise.all([
-    ensureUser('patron@boutique.local', 'Patron démo', 'PATRON', patronPassword),
-    ensureUser('caisse@boutique.local', 'Caissière démo', 'CAISSIERE', caissePassword)
+    ensureUser('patron@viditrech.ci', 'Patron dÃ©mo', 'PATRON', patronPassword),
+    ensureUser('caissiere@viditrech.ci', 'CaissiÃ¨re dÃ©mo', 'CAISSIERE', caissePassword)
   ]);
 
   await ensureCatalogue();
   await ensureSales(caissiere.id);
 
-  console.log(`Catalogue démo prêt : ${ARTICLES.length} articles dans ${RAYONS.length} rayons.`);
-  console.log(`Compte patron : patron@boutique.local / ${patronPassword}`);
-  console.log(`Compte caisse : caisse@boutique.local / ${caissePassword}`);
-  console.log(`Compte patron conservé pour référence : ${patron.email}`);
+  console.log(`Catalogue dÃ©mo prÃªt : ${ARTICLES.length} articles dans ${RAYONS.length} rayons.`);
+  console.log(`Compte patron : patron@viditrech.ci / ${patronPassword}`);
+  console.log(`Compte caisse : caissiere@viditrech.ci / ${caissePassword}`);
+  console.log(`Compte patron conservÃ© pour rÃ©fÃ©rence : ${patron.email}`);
 }
 
 main()
