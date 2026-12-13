@@ -61,6 +61,47 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Saisie manuelle du code court imprimé sous le QR de l'étiquette (ex : ART-YAFW7 ou YAFW7) :
+    // ce sont les premiers caractères du token complet, la casse est ignorée.
+    const codeCourt = token.replace(/^ART-/i, '').trim();
+    if (codeCourt.length >= 4 && codeCourt.length <= 12) {
+      const candidats = await db.variante.findMany({
+        where: {
+          qrToken: { startsWith: codeCourt, mode: 'insensitive' },
+          deletedAt: null,
+          articleCouleur: { deletedAt: null, article: { deletedAt: null } }
+        },
+        include: {
+          articleCouleur: {
+            include: { article: { include: { rayon: true } } }
+          }
+        },
+        take: 5
+      });
+
+      if (candidats.length === 1) {
+        const trouvee = candidats[0];
+        return NextResponse.json({
+          type: 'VARIANTE',
+          variante: {
+            id: trouvee.id,
+            articleId: trouvee.articleCouleur.article.id,
+            articleNom: trouvee.articleCouleur.article.nom,
+            rayon: trouvee.articleCouleur.article.rayon.nom,
+            couleur: trouvee.articleCouleur.nomCouleur,
+            taille: trouvee.taille,
+            prix: prixRemise(trouvee.articleCouleur.article.prixVente, trouvee.articleCouleur.article.remisePct),
+            prixVente: trouvee.articleCouleur.article.prixVente,
+            remisePct: trouvee.articleCouleur.article.remisePct,
+            disponible: trouvee.quantiteStock - trouvee.quantiteReservee
+          }
+        });
+      }
+      if (candidats.length > 1) {
+        return NextResponse.json({ erreur: 'Code trop court : plusieurs articles correspondent, saisissez plus de caractères' }, { status: 409 });
+      }
+    }
+
     return NextResponse.json({ erreur: 'Code inconnu — si c’est une étiquette imprimée avant la mise à jour des QR, réimprimez-la depuis l’espace Étiquettes' }, { status: 404 });
   } catch (error) {
     return errorResponse(error);

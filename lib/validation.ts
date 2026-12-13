@@ -94,7 +94,7 @@ export const commandeSchema = z
   });
 
 export const scanSchema = z.object({
-  token: z.string().trim().min(8).max(200)
+  token: z.string().trim().min(4).max(200)
 });
 
 export const venteSchema = z.discriminatedUnion('mode', [

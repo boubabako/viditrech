@@ -246,7 +246,7 @@ export function CashRegister() {
         <form onSubmit={submitToken} className="mt-5 space-y-4">
           <input
             className="champ font-mono"
-            placeholder="Numéro CMD-XXXXXX ou scan QR"
+            placeholder="CMD-XXXXXX, code ART-XXXXX ou scan QR"
             value={token}
             onChange={(event) => setToken(event.target.value)}
           />
