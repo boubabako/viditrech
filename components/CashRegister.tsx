@@ -89,20 +89,16 @@ export function CashRegister() {
       });
       html5Ref.current = instance;
       await instance.start(
-        {
-          facingMode: 'environment',
-          // Haute résolution : indispensable pour lire les QR denses sur téléphone.
-          width: { ideal: 1920 },
-          height: { ideal: 1080 }
-        } as MediaTrackConstraints,
+        // Contraintes simples et souples : les contraintes strictes (résolution élevée,
+        // aspect ratio) font échouer le démarrage caméra sur plusieurs téléphones, notamment iPhone.
+        { facingMode: 'environment' },
         {
           fps: 10,
           // Zone de scan adaptative (70 % du cadre) : le QR peut être grand ou petit.
           qrbox: (largeur: number, hauteur: number) => {
             const cote = Math.floor(Math.min(largeur, hauteur) * 0.7);
             return { width: cote, height: cote };
-          },
-          aspectRatio: 1
+          }
         },
         (texte) => {
           // Traitement immédiat en parallèle de la fermeture caméra :
@@ -127,7 +123,9 @@ export function CashRegister() {
       } else if (/NotReadable|TrackStart|in use/i.test(brut)) {
         setErreur('La caméra est déjà utilisée par une autre application. Fermez-la puis réessayez.');
       } else {
-        setErreur('Caméra indisponible pour le moment. Utilisez la saisie manuelle.');
+        // On affiche le nom technique de l'erreur : indispensable pour diagnostuer à distance.
+        const detail = error instanceof Error && error.name ? ` (${error.name})` : '';
+        setErreur(`Caméra indisponible pour le moment${detail}. Utilisez la saisie manuelle.`);
       }
     }
   }

@@ -199,12 +199,13 @@ a {
 
 .a4-page {
   width: 210mm;
-  min-height: 297mm;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 97mm);
+  /* 3 x 94mm + 2 x 5mm de marges = 292mm : tient dans les 297mm de l'A4,
+     sinon la derniere ligne d'etiquettes est coupee par le saut de page. */
+  grid-template-rows: repeat(3, 94mm);
   gap: 0;
-  padding: 6mm;
+  padding: 5mm;
   page-break-after: always;
   overflow: hidden;
 }
