@@ -12,7 +12,8 @@ export async function ecrireImage(nom: string, donnees: Buffer, typeMime: string
   if (surNetlify()) {
     const { getStore } = await import('@netlify/blobs');
     const store = getStore('uploads');
-    await store.set(nom, donnees, { metadata: { typeMime } });
+    const tableau = donnees.buffer.slice(donnees.byteOffset, donnees.byteOffset + donnees.byteLength) as ArrayBuffer;
+    await store.set(nom, tableau, { metadata: { typeMime } });
     return;
   }
   const dossier = path.join(process.cwd(), 'public', 'uploads');
