@@ -1,0 +1,256 @@
+'use client';
+
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { formatTelephoneCI } from '@/lib/phone';
+
+type ScannedVariante = {
+  id: string;
+  articleNom: string;
+  couleur: string;
+  taille: string;
+  prix: number;
+  disponible: number;
+};
+
+type ScannedOrder = {
+  id: string;
+  numero: string;
+  clientNom: string;
+  clientTelephone: string;
+  mode: string;
+  statut: string;
+  totalFcfa: number;
+  token: string;
+  dejaPayee: boolean;
+  lignes: Array<{ id: string; nomArticle: string; couleur: string; taille: string; quantite: number; prixUnitaire: number }>;
+};
+
+type CartLine = ScannedVariante & { quantite: number };
+
+async function parse(response: Response) {
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.erreur ?? 'Action impossible');
+  return data;
+}
+
+export function CashRegister() {
+  const html5Ref = useRef<{ stop: () => Promise<void>; clear: () => void; isScanning?: boolean } | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [token, setToken] = useState('');
+  const [items, setItems] = useState<CartLine[]>([]);
+  const [commande, setCommande] = useState<ScannedOrder | null>(null);
+
+  const [recuUrl, setRecuUrl] = useState('');
+  const [message, setMessage] = useState('');
+  const [erreur, setErreur] = useState('');
+
+  const total = commande ? commande.totalFcfa : items.reduce((sum, item) => sum + item.prix * item.quantite, 0);
+
+
+  useEffect(() => {
+    return () => {
+      void stopCamera();
+    };
+  }, []);
+
+  async function stopCamera() {
+    try {
+      if (html5Ref.current?.isScanning) await html5Ref.current.stop();
+      html5Ref.current?.clear();
+    } catch {
+    }
+    html5Ref.current = null;
+    setScanning(false);
+  }
+
+  async function startCamera() {
+    setErreur('');
+    if (!window.isSecureContext) {
+      setErreur('La caméra exige une connexion sécurisée : ouvrez la caisse avec http://localhost:3000 sur ce poste (ou en HTTPS en production), puis réessayez.');
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setErreur('Ce navigateur ne permet pas l’accès à la caméra. Utilisez la saisie manuelle.');
+      return;
+    }
+
+    try {
+      const { Html5Qrcode } = await import('html5-qrcode');
+      const instance = new Html5Qrcode('zone-scan-caisse');
+      html5Ref.current = instance;
+      await instance.start(
+        { facingMode: 'environment' },
+        { fps: 8, qrbox: { width: 230, height: 230 } },
+        (texte) => {
+          void stopCamera().then(() => scanner(texte));
+        },
+        () => undefined
+      );
+      setScanning(true);
+    } catch (error) {
+      await stopCamera();
+      const brut = error instanceof Error ? `${error.name} ${error.message}` : String(error);
+      if (/NotAllowed|Permission/i.test(brut)) {
+        setErreur('Accès à la caméra refusé. Cliquez sur l’icône caméra/cadenas dans la barre d’adresse, autorisez la caméra, puis réessayez.');
+      } else if (/NotFound|DevicesNotFound|no camera/i.test(brut)) {
+        setErreur('Aucune caméra détectée sur cet appareil. Utilisez la saisie manuelle.');
+      } else if (/NotReadable|TrackStart|in use/i.test(brut)) {
+        setErreur('La caméra est déjà utilisée par une autre application. Fermez-la puis réessayez.');
+      } else {
+        setErreur('Caméra indisponible pour le moment. Utilisez la saisie manuelle.');
+      }
+    }
+  }
+
+  async function scanner(value = token) {
+    if (!value.trim()) return;
+    setErreur('');
+    setMessage('');
+    setRecuUrl('');
+    try {
+      const data = await parse(
+        await fetch('/api/caisse/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: value.trim() })
+        })
+      );
+
+      if (data.type === 'COMMANDE') {
+        if (data.commande.dejaPayee) throw new Error('Ce ticket a déjà été payé');
+        setCommande(data.commande);
+        setItems([]);
+
+        setMessage(`Commande ${data.commande.numero} chargée`);
+      } else if (data.type === 'VARIANTE') {
+        const variante = data.variante as ScannedVariante;
+        setCommande(null);
+        setItems((current) => {
+          const existing = current.find((item) => item.id === variante.id);
+          if (!existing) return [...current, { ...variante, quantite: 1 }];
+          return current.map((item) =>
+            item.id === variante.id ? { ...item, quantite: Math.min(item.disponible, item.quantite + 1) } : item
+          );
+        });
+        setMessage(`${variante.articleNom} ajouté`);
+      }
+      setToken('');
+    } catch (error) {
+      setErreur(error instanceof Error ? error.message : 'Scan impossible');
+    }
+  }
+
+  function submitToken(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void scanner();
+  }
+
+  function updateQuantity(id: string, quantite: number) {
+    setItems((current) => current.map((item) => item.id === id ? { ...item, quantite: Math.max(1, Math.min(item.disponible, quantite)) } : item));
+  }
+
+  async function encaisser() {
+    setErreur('');
+    setRecuUrl('');
+    try {
+      const payload = commande
+        ? { mode: 'COMMANDE', commandeToken: commande.token, montantRecu: total }
+        : { mode: 'DIRECTE', articles: items.map((item) => ({ varianteId: item.id, quantite: item.quantite })), montantRecu: total };
+
+      const data = await parse(
+        await fetch('/api/caisse/ventes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+      );
+      setRecuUrl(data.recuUrl);
+      setMessage(`Vente ${data.vente.numero} encaissée`);
+      setItems([]);
+      setCommande(null);
+
+    } catch (error) {
+      setErreur(error instanceof Error ? error.message : 'Encaissement impossible');
+    }
+  }
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[420px_1fr]">
+      <section className="carte h-fit p-6">
+        <h2 className="font-[family-name:var(--font-bodoni)] text-3xl text-[#1C1030]">Scanner</h2>
+        <form onSubmit={submitToken} className="mt-5 space-y-4">
+          <input
+            className="champ font-mono"
+            placeholder="Numéro CMD-XXXXXX ou scan QR"
+            value={token}
+            onChange={(event) => setToken(event.target.value)}
+          />
+          <button className="bouton w-full" type="submit">Charger le code</button>
+        </form>
+
+        <div id="zone-scan-caisse" className="mt-5 overflow-hidden rounded-3xl bg-black [&_video]:aspect-video [&_video]:w-full [&_video]:object-cover" />
+        <button type="button" className="bouton bouton-secondaire mt-4 w-full" onClick={scanning ? stopCamera : startCamera}>
+          {scanning ? 'Arrêter la caméra' : 'Scanner avec la caméra'}
+        </button>
+      </section>
+
+      <section className="carte p-6">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="font-[family-name:var(--font-bodoni)] text-3xl text-[#1C1030]">Facture</h2>
+          <button type="button" className="bouton bouton-clair" onClick={() => { setItems([]); setCommande(null); }}>
+            Nouveau ticket
+          </button>
+        </div>
+
+        {commande ? (
+          <div className="mt-6 rounded-3xl bg-[#1C1030] p-5 text-white">
+            <p className="text-sm uppercase tracking-[0.2em] text-[#FFD23F]">Commande {commande.numero}</p>
+            <p className="mt-2 font-bold">{commande.clientNom} · {formatTelephoneCI(commande.clientTelephone)}</p>
+            <p className="text-white/70">{commande.mode} · {commande.statut}</p>
+          </div>
+        ) : null}
+
+        <div className="mt-6 space-y-3">
+          {(commande?.lignes ?? items).map((ligne) => {
+            const isOrder = Boolean(commande);
+            const key = 'id' in ligne ? ligne.id : '';
+            const nom = 'nomArticle' in ligne ? ligne.nomArticle : ligne.articleNom;
+            const quantite = ligne.quantite;
+            const prix = 'prixUnitaire' in ligne ? ligne.prixUnitaire : ligne.prix;
+            return (
+              <div key={key} className="grid gap-3 rounded-2xl border border-[#1C1030]/10 p-4 md:grid-cols-[1fr_120px_130px] md:items-center">
+                <div>
+                  <p className="font-bold">{nom}</p>
+                  <p className="text-sm text-[#1C1030]/60">{ligne.couleur} · {ligne.taille}</p>
+                </div>
+                <p className="font-bold">{prix.toLocaleString('fr-FR')} FCFA</p>
+                {isOrder ? (
+                  <p>× {quantite}</p>
+                ) : (
+                  <input className="champ" type="number" min={1} max={(ligne as CartLine).disponible} value={quantite} onChange={(event) => updateQuantity((ligne as CartLine).id, Number(event.target.value))} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {!commande && !items.length ? <p className="mt-8 text-center text-[#1C1030]/60">Scannez un article ou un ticket de commande.</p> : null}
+
+        <div className="mt-8 border-t border-[#1C1030]/10 pt-6">
+          <div className="flex items-center justify-between gap-4 rounded-3xl bg-[#FFD23F]/30 p-5">
+            <p className="text-sm font-bold">Total à encaisser</p>
+            <p className="font-[family-name:var(--font-bodoni)] text-3xl font-black">{total.toLocaleString('fr-FR')} FCFA</p>
+          </div>
+          <button type="button" className="bouton mt-5 w-full" disabled={total <= 0} onClick={encaisser}>
+            Encaisser le montant exact
+          </button>
+        </div>
+
+        {message ? <p className="mt-4 rounded-xl bg-green-50 px-4 py-3 font-semibold text-green-700">{message}</p> : null}
+        {erreur ? <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 font-semibold text-red-700">{erreur}</p> : null}
+        {recuUrl ? <Link href={recuUrl} className="bouton bouton-secondaire mt-4 w-full">Voir et imprimer le reçu</Link> : null}
+      </section>
+    </div>
+  );
+}

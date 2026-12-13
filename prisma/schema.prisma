@@ -1,0 +1,262 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CAISSIERE
+  PATRON
+  ADMINISTRATEUR
+}
+
+enum StatutCommande {
+  EN_ATTENTE
+  EN_PREPARATION
+  PREPAREE
+  ENCAISSEE
+  ANNULEE
+  RETOURNEE
+}
+
+enum ModeRetrait {
+  RETRAIT
+  LIVRAISON
+}
+
+enum StatutVente {
+  VALIDEE
+  ANNULEE
+}
+
+model User {
+  id           String    @id @default(cuid())
+  nom          String
+  email        String    @unique
+  passwordHash String
+  role         Role
+  actif        Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  sessions         Session[]
+  auditLogs        AuditLog[]       @relation("AuditActor")
+  ventes           Vente[]
+  contenusModifies ContenuSite[]
+
+  @@index([role, actif])
+  @@index([deletedAt])
+}
+
+model Session {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  ip         String?
+  userAgent  String?
+  expiresAt  DateTime
+  lastUsedAt DateTime  @default(now())
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ip        String?
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([ip, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id])
+  action     String
+  entityType String
+  entityId   String?
+  beforeJson Json?
+  afterJson  Json?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@index([createdAt])
+}
+
+model Rayon {
+  id        String    @id @default(cuid())
+  nom       String
+  slug      String    @unique
+  ordre     Int       @default(0)
+  actif     Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  articles Article[]
+
+  @@index([actif, ordre])
+  @@index([deletedAt])
+}
+
+model Article {
+  id          String    @id @default(cuid())
+  nom         String
+  slug        String    @unique
+  description String?
+  prixVente   Int
+  remisePct   Int       @default(0)
+  rayonId     String
+  rayon       Rayon     @relation(fields: [rayonId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  couleurs ArticleCouleur[]
+
+  @@index([rayonId, deletedAt])
+  @@index([prixVente])
+}
+
+model ArticleCouleur {
+  id          String    @id @default(cuid())
+  articleId   String
+  article     Article   @relation(fields: [articleId], references: [id])
+  nomCouleur  String
+  codeCouleur String?
+  imageUrl    String?
+  ordre       Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  variantes Variante[]
+
+  @@unique([articleId, nomCouleur])
+  @@index([deletedAt])
+}
+
+model Variante {
+  id                String         @id @default(cuid())
+  articleCouleurId  String
+  articleCouleur    ArticleCouleur @relation(fields: [articleCouleurId], references: [id])
+  taille            String
+  quantiteStock     Int            @default(0)
+  quantiteReservee  Int            @default(0)
+  qrToken           String         @unique
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  deletedAt         DateTime?
+
+  lignesCommande LigneCommande[]
+  lignesVente    LigneVente[]
+
+  @@unique([articleCouleurId, taille])
+  @@index([deletedAt])
+}
+
+model Commande {
+  id              String         @id @default(cuid())
+  numero          String         @unique
+  qrToken         String         @unique
+  clientNom       String
+  clientTelephone String
+  mode            ModeRetrait
+  adresse         String?
+  statut          StatutCommande @default(EN_ATTENTE)
+  totalFcfa       Int
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  prepareAt       DateTime?
+  encaisseeAt     DateTime?
+  annuleeAt       DateTime?
+
+  lignes LigneCommande[]
+  vente  Vente?
+
+  @@index([statut, createdAt])
+  @@index([clientTelephone])
+}
+
+model LigneCommande {
+  id           String   @id @default(cuid())
+  commandeId   String
+  commande     Commande @relation(fields: [commandeId], references: [id])
+  varianteId   String
+  variante     Variante @relation(fields: [varianteId], references: [id])
+  quantite     Int
+  prixUnitaire Int
+  nomArticle   String
+  couleur      String
+  taille       String
+
+  @@index([commandeId])
+  @@index([varianteId])
+}
+
+model Vente {
+  id            String      @id @default(cuid())
+  numero        String      @unique
+  commandeId    String?     @unique
+  commande      Commande?   @relation(fields: [commandeId], references: [id])
+  caissiereId   String
+  caissiere     User        @relation(fields: [caissiereId], references: [id])
+  totalFcfa     Int
+  montantRecu   Int
+  monnaieRendue Int
+  statut        StatutVente @default(VALIDEE)
+  createdAt     DateTime    @default(now())
+  annuleeAt     DateTime?
+
+  lignes LigneVente[]
+
+  @@index([caissiereId, createdAt])
+  @@index([createdAt])
+}
+
+model LigneVente {
+  id           String   @id @default(cuid())
+  venteId      String
+  vente        Vente    @relation(fields: [venteId], references: [id])
+  varianteId   String
+  variante     Variante @relation(fields: [varianteId], references: [id])
+  quantite     Int
+  prixUnitaire Int
+  nomArticle   String
+  couleur      String
+  taille       String
+
+  @@index([venteId])
+  @@index([varianteId])
+}
+
+model ContenuSite {
+  cle         String   @id
+  valeur      Json
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+  updatedBy   User?    @relation(fields: [updatedById], references: [id])
+}
+
+model Sauvegarde {
+  id        String   @id @default(cuid())
+  type      String
+  chemin    String
+  statut    String
+  message   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

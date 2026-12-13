@@ -1,0 +1,12 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Le runtime Next.js de Netlify est détecté et installé automatiquement.
+# Variables à renseigner dans l'interface Netlify (Site settings > Environment variables) :
+#   DATABASE_URL  — chaîne de connexion Neon (avec -pooler dans l'hôte)
+#   AUTH_SECRET   — longue valeur aléatoire de production
+#   APP_URL       — https://<votre-site>.netlify.app

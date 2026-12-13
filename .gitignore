@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+.env
+.env*.local
+*.log
+coverage
+dist
+.DS_Store
+backups
+public/uploads
+.netlify

@@ -1,0 +1,48 @@
+{
+  "name": "boutique-en-ligne-caisse",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "dev:turbo": "next dev --turbopack",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:demo": "tsx prisma/seed-demo.ts",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "backup": "powershell -ExecutionPolicy Bypass -File scripts/backup.ps1"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.13",
+    "@prisma/client": "6.18.0",
+    "framer-motion": "12.23.24",
+    "html5-qrcode": "^2.3.8",
+    "lucide-react": "^0.556.0",
+    "motion-dom": "12.23.23",
+    "motion-utils": "12.23.6",
+    "next": "15.5.20",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/qrcode": "1.5.5",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "autoprefixer": "10.4.21",
+    "postcss": "8.5.6",
+    "prisma": "6.18.0",
+    "tailwindcss": "3.4.17",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}
