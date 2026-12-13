@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCart } from './CartProvider';
+import { QuantiteInput } from './QuantiteInput';
 
 export function CartPage() {
   const { items, total, updateQuantity, removeItem } = useCart();
@@ -20,14 +21,11 @@ export function CartPage() {
                   <p className="mt-1 text-sm text-[#B0125B]">{item.disponible} disponible(s)</p>
                 </div>
                 <p className="font-bold">{item.prix.toLocaleString('fr-FR')} FCFA</p>
-                <input
-                  className="champ"
-                  type="number"
-                  min={1}
+                <QuantiteInput
+                  valeur={item.quantite}
                   max={item.disponible}
-                  value={item.quantite}
-                  onChange={(event) => updateQuantity(item.varianteId, Number(event.target.value))}
-                  aria-label={`Quantité ${item.articleNom}`}
+                  onChange={(quantite) => updateQuantity(item.varianteId, quantite)}
+                  ariaLabel={`Quantité ${item.articleNom}`}
                 />
                 <button type="button" className="bouton bouton-clair" onClick={() => removeItem(item.varianteId)}>
                   Retirer

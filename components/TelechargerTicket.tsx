@@ -18,18 +18,31 @@ export function TelechargerTicket({ svg, numero, libelle = 'Enregistrer le ticke
           const img = new Image();
           img.onload = () => resolve(img);
           img.onerror = () => reject(new Error('image'));
+          // Dimensions explicites : indispensables pour Safari iOS.
+          img.width = 800;
           img.src = urlSvg;
         });
+        if ('decode' in image) {
+          await image.decode().catch(() => undefined);
+        }
+
+        const largeur = image.naturalWidth || image.width || 800;
+        const hauteur = image.naturalHeight || image.height || 800;
+        if (!largeur || !hauteur) throw new Error('dimensions');
 
         const echelle = 2;
         const canvas = document.createElement('canvas');
-        canvas.width = image.width * echelle || 1600;
-        canvas.height = image.height * echelle || 1600;
+        canvas.width = largeur * echelle;
+        canvas.height = hauteur * echelle;
         const ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('canvas');
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        // Fond blanc passé DERRIÈRE le dessin : garantit un ticket lisible même si
+        // le navigateur ne rend pas le rectangle de fond du SVG (Safari iOS).
+        ctx.globalCompositeOperation = 'destination-over';
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        ctx.globalCompositeOperation = 'source-over';
 
         const urlJpg = canvas.toDataURL('image/jpeg', 0.92);
         const lien = document.createElement('a');

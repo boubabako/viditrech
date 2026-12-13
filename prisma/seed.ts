@@ -9,7 +9,7 @@ async function main() {
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    console.log(`Compte administrateur dÃ©jÃ  prÃ©sent : ${email}`);
+    console.log(`Compte administrateur déjà présent : ${email}`);
     return;
   }
 
@@ -22,9 +22,9 @@ async function main() {
     }
   });
 
-  console.log(`Compte administrateur crÃ©Ã© : ${email}`);
+  console.log(`Compte administrateur créé : ${email}`);
   if (!process.env.ADMIN_INITIAL_PASSWORD) {
-    console.log(`Mot de passe initial Ã  conserver puis changer : ${generatedPassword}`);
+    console.log(`Mot de passe initial à conserver puis changer : ${generatedPassword}`);
   }
 }
 

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+﻿import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ConfettiBurst } from '@/components/ConfettiBurst';
 import { PublicNav } from '@/components/PublicNav';
@@ -22,6 +22,9 @@ function escapeXml(value: string) {
     .replaceAll('"', '&quot;');
 }
 
+// Logo VIDITRECH centré au-dessus de l'écriture (remplace l'ancien cercle)
+const LOGO_SVG = '<g transform="translate(376,6) scale(0.75)"><rect width="64" height="64" rx="14" fill="#1C1030"/><path d="M12 16 L24 48 L30 34 L20 16 Z" fill="white"/><path d="M30 16 L46 46 L38 46 L30 30 L26 16 Z" fill="white"/><path d="M40 20 L52 14 L48 28 L40 28 Z" fill="#FFD23F"/></g>';
+
 function ticketSvg(input: {
   numero: string;
   client: string;
@@ -35,27 +38,27 @@ function ticketSvg(input: {
   const lignes = input.lignes
     .map((ligne, index) => {
       const y = 590 + index * 34;
-      const texte = `${ligne.nomArticle} · ${ligne.couleur} · ${ligne.taille} × ${ligne.quantite}`;
+      const texte = `${ligne.nomArticle} · ${ligne.couleur} · ${ligne.taille} Ã— ${ligne.quantite}`;
       const prix = `${(ligne.prixUnitaire * ligne.quantite).toLocaleString('fr-FR')} FCFA`;
       return `<text x="54" y="${y}" font-size="22" fill="#1C1030">${escapeXml(texte)}</text><text x="746" y="${y}" font-size="22" text-anchor="end" fill="#1C1030">${escapeXml(prix)}</text>`;
     })
     .join('');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${height}" viewBox="0 0 800 ${height}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="800" height="${height}" viewBox="0 0 800 ${height}">
     <rect width="800" height="${height}" fill="white"/>
     <rect width="800" height="150" fill="#B0125B"/>
-    <circle cx="400" cy="34" r="15" fill="white" stroke="#FFD23F" stroke-width="5"/>
-    <text x="400" y="92" font-family="Georgia, serif" font-size="44" font-style="italic" font-weight="700" text-anchor="middle" fill="white">VIDITRECH</text>
-    <text x="400" y="130" font-size="18" font-weight="800" letter-spacing="6" text-anchor="middle" fill="#FFD23F">✦ TICKET DE COMMANDE ✦</text>
+    ${LOGO_SVG}
+    <text x="400" y="100" font-family="Georgia, serif" font-size="40" font-style="italic" font-weight="700" text-anchor="middle" fill="white">VIDITRECH</text>
+    <text x="400" y="133" font-size="18" font-weight="800" letter-spacing="6" text-anchor="middle" fill="#FFD23F">âœ¦ TICKET DE COMMANDE âœ¦</text>
     <text x="400" y="205" font-family="Georgia, serif" font-size="34" font-weight="700" text-anchor="middle" fill="#1C1030">${escapeXml(input.client)}</text>
     <text x="400" y="240" font-family="monospace" font-size="24" text-anchor="middle" fill="#1C1030">N° ${escapeXml(input.numero)} · ${escapeXml(input.telephone)}</text>
     <rect x="230" y="260" width="340" height="52" fill="#FFD23F"/>
     <text x="400" y="297" font-size="26" font-weight="900" text-anchor="middle" fill="#1C1030">${input.total.toLocaleString('fr-FR')} FCFA</text>
-    <image href="${input.qr}" x="310" y="330" width="180" height="180"/>
+    <image xlink:href="${input.qr}" href="${input.qr}" x="310" y="330" width="180" height="180"/>
     <text x="400" y="548" font-size="16" font-weight="800" letter-spacing="3" text-anchor="middle" fill="#B0125B">— VOS ARTICLES —</text>
     <text x="400" y="${height - 74}" font-size="15" text-anchor="middle" fill="#1C1030" opacity="0.6">Statut : ${escapeXml(input.statut)}</text>
     <rect x="0" y="${height - 56}" width="800" height="56" fill="#1C1030"/>
-    <text x="400" y="${height - 20}" font-size="17" text-anchor="middle" fill="white">Présentez ce ticket à la caisse ✦</text>
+    <text x="400" y="${height - 20}" font-size="17" text-anchor="middle" fill="white">Présentez ce ticket à la caisse âœ¦</text>
     ${lignes}
   </svg>`;
 }
@@ -72,31 +75,31 @@ function recuLivraisonSvg(input: {
   const lignes = input.lignes
     .map((ligne, index) => {
       const y = 590 + index * 34;
-      const texte = `${ligne.nomArticle} · ${ligne.couleur} · ${ligne.taille} × ${ligne.quantite}`;
+      const texte = `${ligne.nomArticle} · ${ligne.couleur} · ${ligne.taille} Ã— ${ligne.quantite}`;
       const prix = `${(ligne.prixUnitaire * ligne.quantite).toLocaleString('fr-FR')} FCFA`;
       return `<text x="54" y="${y}" font-size="22" fill="#1C1030">${escapeXml(texte)}</text><text x="746" y="${y}" font-size="22" text-anchor="end" fill="#1C1030">${escapeXml(prix)}</text>`;
     })
     .join('');
   const adresse = input.adresse.length > 58 ? `${input.adresse.slice(0, 55)}…` : input.adresse;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${height}" viewBox="0 0 800 ${height}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="800" height="${height}" viewBox="0 0 800 ${height}">
     <rect width="800" height="${height}" fill="white"/>
     <rect width="800" height="150" fill="#B0125B"/>
-    <circle cx="400" cy="34" r="15" fill="white" stroke="#FFD23F" stroke-width="5"/>
-    <text x="400" y="92" font-family="Georgia, serif" font-size="44" font-style="italic" font-weight="700" text-anchor="middle" fill="white">VIDITRECH</text>
-    <text x="400" y="130" font-size="18" font-weight="800" letter-spacing="6" text-anchor="middle" fill="#FFD23F">✦ REÇU DE COMMANDE ✦</text>
+    ${LOGO_SVG}
+    <text x="400" y="100" font-family="Georgia, serif" font-size="40" font-style="italic" font-weight="700" text-anchor="middle" fill="white">VIDITRECH</text>
+    <text x="400" y="133" font-size="18" font-weight="800" letter-spacing="6" text-anchor="middle" fill="#FFD23F">âœ¦ REÃ‡U DE COMMANDE âœ¦</text>
     <text x="400" y="205" font-family="Georgia, serif" font-size="34" font-weight="700" text-anchor="middle" fill="#1C1030">${escapeXml(input.client)}</text>
     <text x="400" y="240" font-family="monospace" font-size="24" text-anchor="middle" fill="#1C1030">N° ${escapeXml(input.numero)} · ${escapeXml(input.telephone)}</text>
     <text x="400" y="272" font-size="17" text-anchor="middle" fill="#635975">Livraison : ${escapeXml(adresse)}</text>
     <rect x="110" y="292" width="580" height="110" fill="#FFD23F"/>
     <text x="400" y="337" font-size="26" font-weight="900" text-anchor="middle" fill="#1C1030">${input.total.toLocaleString('fr-FR')} FCFA</text>
-    <text x="400" y="375" font-size="19" font-weight="800" text-anchor="middle" fill="#B0125B">À payer en espèces avec le livreur</text>
+    <text x="400" y="375" font-size="19" font-weight="800" text-anchor="middle" fill="#B0125B">Ã€ payer en espèces avec le livreur</text>
     <rect x="230" y="418" width="340" height="46" fill="#1C1030"/>
     <text x="400" y="448" font-size="18" font-weight="800" letter-spacing="2" text-anchor="middle" fill="#FFD23F">LIVRAISON EN COURS</text>
     <text x="400" y="528" font-size="16" font-weight="800" letter-spacing="3" text-anchor="middle" fill="#B0125B">— VOS ARTICLES —</text>
     <text x="400" y="${height - 74}" font-size="15" text-anchor="middle" fill="#1C1030" opacity="0.6">Préparez le montant exact si possible — le livreur arrive bientôt</text>
     <rect x="0" y="${height - 56}" width="800" height="56" fill="#1C1030"/>
-    <text x="400" y="${height - 20}" font-size="17" text-anchor="middle" fill="white">Merci de votre confiance ✦ VIDITRECH</text>
+    <text x="400" y="${height - 20}" font-size="17" text-anchor="middle" fill="white">Merci de votre confiance âœ¦ VIDITRECH</text>
     ${lignes}
   </svg>`;
 }
